@@ -4,7 +4,7 @@ This MATLAB tool allows LCModel processing and obtaining the T1w-segmentation an
 
 ### Supported OS
 - MS Windows
-- Unix (not the LCModel part)
+- Unix (not the LCModel part) working on it now.
 - Mac OS (not the LCModel part)
 
 Full compatibility is being developed.
