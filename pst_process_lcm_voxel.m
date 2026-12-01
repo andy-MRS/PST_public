@@ -11,7 +11,13 @@ function pst_process_lcm_voxel(ij, ind, spec_struct, basis_set, selection_name, 
     end
     ctrl_name = ['"' ctrl_name '"'];
     if ~isempty(ctrl_name)
-        lcm_cmd = sprintf('%s %s', '"LCModel\LCModel.exe" <', ctrl_name);
+        if ispc
+            lcm_cmd = sprintf('%s %s', '"LCModel\LCModel.exe" <', ctrl_name);
+        elseif ismac
+            lcm_cmd = sprintf('%s %s', '"LCModel/LCModel_mac/lcmodel" <', ctrl_name);
+        else % (Linux)
+            lcm_cmd = sprintf('%s %s', '"LCModel/LCModel_linux" <', ctrl_name);
+        end
         system(lcm_cmd);
     end
 end

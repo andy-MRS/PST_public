@@ -39,13 +39,9 @@ lcm_str = sprintf(' %s\n', '$LCMODL');
 
 title_tmp = [select_name ' row ' row_str ' col ' col_str];
 title = sprintf(' %s''%s''\n', 'title = ', title_tmp);
-if ispc
-    filbas_str = sprintf(' %s''%s''\n', 'filbas = ', basis_set);
-elseif isunix
-    disp('UNIX not yet addressed')
-    % [~, home] = system('echo -n $HOME');
-    % filbas_str = sprintf(' %s''%s''\n', 'filbas = ', basis_set);
-end
+
+filbas_str = sprintf(' %s''%s''\n', 'filbas = ', basis_set);
+
 filraw_str = sprintf(' %s''%s''\n', 'filraw = ', raw_name);
 if ~isempty(raw_name_water) 
     filwater_str = sprintf(' %s''%s''\n', 'filh2o = ', raw_name_water);

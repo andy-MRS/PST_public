@@ -1532,6 +1532,7 @@ function select_voxels(~,~)
             mkdir(spec_struct.spec_processing_path);
         end
         fid = fopen(sel_file, 'a');
+
         if ftell(fid) == 0
             fprintf(fid, '%s\n', 'i j Region');
         end
@@ -1844,49 +1845,55 @@ function process_lcmodel(~, ~)
             else
                 fprintf('%s\n', 'LCModel analysis complete!');
             end
-
+        
             % Windows part ends here
+        else
 
-        elseif isunix
-         
-             % to be added
-        % 
-        %     % Linux part starts here
-        %     for ind = 1:size(ij, 1)
-        %         i = ij(ind, 1);
-        %         j = ij(ind, 2);
-        %         lcm_i = i;
-        %         lcm_j = spec_struct.nYvoxels - j + 1;
-        %         ctrl_name = pst_make_ctrl_file(defdir, spec_file, basis_file, lcm_i, lcm_j, sel_names{ind}, raw_name, raw_name_water, lcm_data_file);
-        %         ctrl_cell{ind} = ctrl_name;
-        %         if ~isempty(ctrl_name)
-        %             lcm_cmd = sprintf('%s %s', '$HOME/.lcmodel/bin/lcmodel <', ctrl_cell{ind});
-        %             cmd_cell{ind} = lcm_cmd;
-        %         else
-        %             errordlg('LCModel analysis cancelled!');
-        %             return
-        %         end
-        %     end
-        %     cd(curdir)
-        %     if exist('cmd_file.txt', 'file')
-        %         delete('cmd_file.txt');
-        %     end
-        %     fid_cmd_file = fopen('cmd_file.txt','w');
-        %     fprintf(fid_cmd_file,'%s\n', cmd_cell{:});
-        %     fclose(fid_cmd_file);
-        %     cmd = sprintf('%s%s%s', './lcm_run.sh ', curdir, 'cmd_file.txt');
-        %     cd(defdir)
-        %     fprintf('%s\n', 'Running analysis, parallel computing is ON...');
-        %     system(cmd);
-        %     cd(defdir);
-        %     if ~is_sv
-        %         lcm_nr = lcm_nr + 1;
-        %     end
-        %     fprintf('%s\n', '______________________________________________________');
-        % 
-        %     % Linux part ends here
-        % 
+            % macOS / Linux part starts here
+            if ismac
+                lcm_exe = 'LCModel/LCModel_mac/lcmodel';
+            else
+                lcm_exe = 'LCModel/LCModel_linux'; %to be added
+            end
+
+            if ~exist(lcm_exe, 'file') && ismac
+                disp('Extracting LCModel from LCModel/LCModel_mac/lcmodel.zip...')
+                unzip('LCModel/LCModel_mac/lcmodel.zip', 'LCModel/LCModel_mac/');
+                system(['chmod +x "' lcm_exe '"']);
+            end
+
+            if ~exist(lcm_exe, 'file')
+                fprintf('%s\n', ['LCModel executable "' lcm_exe '" not found!']);
+                return
+            end
+
+            fprintf('%s', 'Creating control files and running LCModel analysis...');
+            tic
+            indices = 1:size(ij,1);
+            if use_parfor && ~is_sv
+                parfor ind = indices
+                    pst_process_lcm_voxel(ij, ind, spec_struct, basis_set, sel_names{ind}, raw_name, raw_name_water, lcm_data_file);
+                end
+            else
+                for ind = indices
+                    pst_process_lcm_voxel(ij, ind, spec_struct, basis_set, sel_names{ind}, raw_name, raw_name_water, lcm_data_file);
+                end
+            end
+            lcm_time = toc;
+            fprintf('%s%.0f%s\n', 'finished in ', lcm_time, ' seconds!');
+            cd(defdir)
+            if ~is_sv
+                lcm_nr = lcm_nr + 1;
+            end
+            if lcm_time < 2
+                fprintf('%s\n', 'LCModel analysis complete!');
+                fprintf('%s\n', 'WARNING! Low elapsed time! Please check the lcm folder.');
+            else
+                fprintf('%s\n', 'LCModel analysis complete!');
+            end
+            % macOS / Linux part ends here        
         end
+
         lcmodel_processed = true;
     else
         errordlg('Please select voxels to be analysed with LCModel!');
@@ -1899,22 +1906,57 @@ function process_lcmodel(~, ~)
     % 3) run converter
     % 4) copy pdf to lcm_pdf
 
-    disp('Converting PS to PDF...')
-    copyfile([defdir filesep 'third_party' filesep 'ps2pdf'], [spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf'])
-    copyfile(fullfile(spec_struct.spec_processing_path, 'lcm', '*.ps'), [spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf' filesep 'files']);
-    cd([spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf']);
-    [status, cmdout] = system('convert.bat > NUL 2>&1');
-    if status ~= 0
-        disp('Conversion to PDF failed:')
-        disp(cmdout)
+
+    if ispc
+        disp('Converting PS to PDF...')
+        copyfile([defdir filesep 'third_party' filesep 'ps2pdf'], [spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf'])
+        copyfile(fullfile(spec_struct.spec_processing_path, 'lcm', '*.ps'), [spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf' filesep 'files']);
+        cd([spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf']);
+        [status, cmdout] = system('convert.bat > NUL 2>&1');
+        if status ~= 0
+            disp('Conversion to PDF failed:')
+            disp(cmdout)
+            cd(defdir)
+            return
+        end
+
+        copyfile([spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf' filesep 'files'], [spec_struct.spec_processing_path filesep 'lcm' filesep 'lcm_pdf']);
+        cd('..'); %go to lcm
+        rmdir('ps2pdf', 's');
+        cd(defdir)
+    elseif ismac
+        gs_exe = '/opt/homebrew/bin/gs';
+        lcm_dir = fullfile(spec_struct.spec_processing_path, 'lcm');
+        pdf_dir = fullfile(lcm_dir, 'lcm_pdf');
+        if ~isfolder(pdf_dir)
+            mkdir(pdf_dir);
+        end
+        ps_files = dir(fullfile(lcm_dir, '*.ps'));
+        if isempty(ps_files)
+            disp('No .ps files found in the lcm folder!')
+            cd(defdir)
+            return
+        end
+        for k = 1:numel(ps_files)
+            [~, ps_name] = fileparts(ps_files(k).name);
+            in_ps = fullfile(lcm_dir, ps_files(k).name);
+            out_pdf = fullfile(pdf_dir, [ps_name '.pdf']);
+            gs_cmd = sprintf('"%s" -q -sDEVICE=pdfwrite -o "%s" "%s"', gs_exe, out_pdf, in_ps);
+            [status, cmdout] = system(gs_cmd);
+            if status ~= 0
+                disp(['Conversion to PDF failed: ' ps_files(k).name])
+                disp(cmdout)
+                cd(defdir)
+                return
+            end
+        end
+        cd(defdir)
+
+    else 
+        disp('PS to PDF conversion is not yet supported on Linux.')
         cd(defdir)
         return
     end
-
-    copyfile([spec_struct.spec_processing_path filesep 'lcm' filesep 'ps2pdf' filesep 'files'], [spec_struct.spec_processing_path filesep 'lcm' filesep 'lcm_pdf']);
-    cd('..'); %go to lcm
-    rmdir('ps2pdf', 's');
-    cd(defdir)
 
     fprintf('%s\n', 'PS files converted to PDF (lcm_pdf folder)');
     fprintf('%s\n', '_________________________________________________');
@@ -2326,7 +2368,8 @@ function mouse_click(~, ~)
     delete(anno_LCModel);
     if ~isempty(pdf_files)
         pdf_file = pdf_files(1).name;
-        if ispc
+        % % if ispc
+        if ispc || ismac
             cd(defdir)
             input_pdf = fullfile(spec_struct.spec_processing_path, 'lcm', 'lcm_pdf', pdf_file);
             [~, pdf_name] = fileparts(pdf_file);
@@ -2345,7 +2388,18 @@ function mouse_click(~, ~)
                 end
             end
 
-            convert_PDF_PNG_cmd = sprintf('"third_party\\mupdf-1.27.0-windows\\mutool.exe" draw -r 150 -A 8 -o "%s" "%s"', output_pattern, input_pdf);
+            if ispc
+                mutool_exe = 'third_party\mupdf-1.27.0-windows\mutool.exe';
+            else
+                mutool_exe = '/opt/homebrew/bin/mutool';
+                if ~isfile(mutool_exe)
+                    disp('mutool not found! Install it with: brew install mupdf-tools')
+                    return
+                end
+            end
+            convert_PDF_PNG_cmd = sprintf('"%s" draw -r 150 -A 8 -o "%s" "%s"', mutool_exe, output_pattern, input_pdf);
+
+            % % convert_PDF_PNG_cmd = sprintf('"third_party\\mupdf-1.27.0-windows\\mutool.exe" draw -r 150 -A 8 -o "%s" "%s"', output_pattern, input_pdf);
             [code, message] = system(convert_PDF_PNG_cmd);
             if code ~= 0
                 disp(message);

@@ -37,11 +37,7 @@ fid = fopen(ctrl_name, 'w');
 lcm_str = sprintf(' %s\n', '$LCMODL');
 
 title = sprintf(' %s''%s''\n', 'title = ', select_name);
-if ispc
-    filbas_str = sprintf(' %s''%s''\n', 'filbas = ', basis_set);
-elseif isunix
-    filbas_str = sprintf(' %s''%s''\n', 'filbas = ', basis_set);
-end
+filbas_str = sprintf(' %s''%s''\n', 'filbas = ', basis_set);
 filraw_str = sprintf(' %s''%s''\n', 'filraw = ', raw_name);
 filps_str = sprintf(' %s''%s''\n', 'filps = ', ps_name);
 filtab_str = sprintf(' %s''%s''\n', 'filtab = ', table_name);

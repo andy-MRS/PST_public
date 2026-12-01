@@ -1,8 +1,11 @@
 function pst_lcm_basis(lcm_def_file, lcm_data_file)
 
-basis_dir = dir("LCModel\basis-sets");
-basis_path_cell = {basis_dir(3:end).folder};
-basis_file_cell = {basis_dir(3:end).name};
+
+basis_dir = dir(fullfile("LCModel", "basis-sets", "*.basis"));
+basis_path_cell = {basis_dir.folder};
+basis_file_cell = {basis_dir.name};
+
+
 if exist(lcm_data_file,"file")
     data = load(lcm_data_file);
 else
