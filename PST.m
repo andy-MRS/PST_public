@@ -1853,7 +1853,7 @@ function process_lcmodel(~, ~)
             if ismac
                 lcm_exe = 'LCModel/LCModel_mac/lcmodel';
             else
-                lcm_exe = 'LCModel/LCModel_linux'; %to be added
+                lcm_exe = 'LCModel/LCModel_linux/lcmodel'; %to be added
             end
 
             if ~exist(lcm_exe, 'file') && ismac
@@ -1926,6 +1926,16 @@ function process_lcmodel(~, ~)
         cd(defdir)
     elseif ismac
         gs_exe = '/opt/homebrew/bin/gs';
+
+    else 
+        [s,r]= system('which gs');
+        if s~=0
+            disp('Ghostscript not found. PS files could not be converted to PDF.')
+            cd(defdir)
+            return
+        end
+        gs_exe=strtrim(r);
+    %end
         lcm_dir = fullfile(spec_struct.spec_processing_path, 'lcm');
         pdf_dir = fullfile(lcm_dir, 'lcm_pdf');
         if ~isfolder(pdf_dir)
@@ -1952,10 +1962,10 @@ function process_lcmodel(~, ~)
         end
         cd(defdir)
 
-    else 
-        disp('PS to PDF conversion is not yet supported on Linux.')
-        cd(defdir)
-        return
+    % % else 
+    % %     disp('PS to PDF conversion is not yet supported on Linux.')
+    % %     cd(defdir)
+    % %     return
     end
 
     fprintf('%s\n', 'PS files converted to PDF (lcm_pdf folder)');
@@ -2369,7 +2379,6 @@ function mouse_click(~, ~)
     if ~isempty(pdf_files)
         pdf_file = pdf_files(1).name;
         % % if ispc
-        if ispc || ismac
             cd(defdir)
             input_pdf = fullfile(spec_struct.spec_processing_path, 'lcm', 'lcm_pdf', pdf_file);
             [~, pdf_name] = fileparts(pdf_file);
@@ -2390,15 +2399,26 @@ function mouse_click(~, ~)
 
             if ispc
                 mutool_exe = 'third_party\mupdf-1.27.0-windows\mutool.exe';
-            else
+            elseif ismac 
                 mutool_exe = '/opt/homebrew/bin/mutool';
                 if ~isfile(mutool_exe)
-                    disp('mutool not found! Install it with: brew install mupdf-tools')
+                    disp('mutool not found. PDF files could not be converted to PNG files.')
                     return
                 end
+            else 
+                [s,r]= system('which gs');
+                if s~= 0
+                    disp('GS not found. PDF files could not be converted to PNG files.')
+                    return
+                end
+                gs_exe=strtrim(r);
             end
-            convert_PDF_PNG_cmd = sprintf('"%s" draw -r 150 -A 8 -o "%s" "%s"', mutool_exe, output_pattern, input_pdf);
 
+            if ispc || ismac
+            convert_PDF_PNG_cmd = sprintf('"%s" draw -r 150 -A 8 -o "%s" "%s"', mutool_exe, output_pattern, input_pdf);
+            else 
+            convert_PDF_PNG_cmd = sprintf('"%s" -q -dSAFER -sDEVICE=png16m -r150 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -o "%s" "%s"', gs_exe, output_pattern, input_pdf);
+            end
             % % convert_PDF_PNG_cmd = sprintf('"third_party\\mupdf-1.27.0-windows\\mutool.exe" draw -r 150 -A 8 -o "%s" "%s"', output_pattern, input_pdf);
             [code, message] = system(convert_PDF_PNG_cmd);
             if code ~= 0
@@ -2424,7 +2444,7 @@ function mouse_click(~, ~)
         elseif isunix
             open_cmd = sprintf('%s %s', 'evince', fullfile(spec_struct.spec_processing_path, 'lcm', ps_file));
             pst_system_LD_clean(open_cmd);
-        end
+       
         
         if ~is_sv
             if ~exist('hMarker','var') || isempty(hMarker) || ~isgraphics(hMarker)

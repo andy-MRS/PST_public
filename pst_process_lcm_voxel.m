@@ -16,7 +16,7 @@ function pst_process_lcm_voxel(ij, ind, spec_struct, basis_set, selection_name, 
         elseif ismac
             lcm_cmd = sprintf('%s %s', '"LCModel/LCModel_mac/lcmodel" <', ctrl_name);
         else % (Linux)
-            lcm_cmd = sprintf('%s %s', '"LCModel/LCModel_linux" <', ctrl_name);
+            lcm_cmd = sprintf('%s %s', '"LCModel/LCModel_linux/lcmodel" <', ctrl_name);
         end
         system(lcm_cmd);
     end
