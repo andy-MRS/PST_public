@@ -148,6 +148,8 @@ function [out] = pst_loadspec_rda(filename)
                     rda.CSIMatrix_SizeOfScan(2) = str2num(value);
                 case {'CSIMatrixSizeOfScan[2]' }
                     rda.CSIMatrix_SizeOfScan(3) = str2num(value);
+                case {'HammingFilterWidth'}
+                    rda.HammingFilterWidth = str2num(value);
 
 
                 %mod. end%
@@ -234,7 +236,12 @@ function [out] = pst_loadspec_rda(filename)
                 geometry.si_pos.PosCor         = rda.MidSlabPosition(2);    % Coronal coordinate of voxel [mm]
                 geometry.si_pos.PosTra         = rda.MidSlabPosition(3);    % Transversal coordinate of voxel [mm]
             end
-
+            
+            if isfield(rda,'HammingFilterWidth')
+                geometry.HammingFilterWidth = rda.HammingFilterWidth;
+            else
+                geometry.HammingFilterWidth = 0;
+            end
 
         else
             out.nXvoxels = 1;
@@ -322,10 +329,14 @@ function [out] = pst_loadspec_rda(filename)
         out.nAcqYvoxels = rda.CSIMatrix_SizeOfScan(2);
         out.nAcqZvoxels = rda.CSIMatrix_SizeOfScan(3);
 
-
-
         % spectroscopic voxel size
         geometry.vox_sz = [rda.PixelSpacingRow, rda.PixelSpacingCol, rda.PixelSpacing3D];    
+
+        if isfield(rda,'HammingFilterWidth')
+            geometry.HammingFilterWidth = rda.HammingFilterWidth;
+        else
+            geometry.HammingFilterWidth = 0;
+        end
 	end
     %mod. end%
     out.geometry = geometry;

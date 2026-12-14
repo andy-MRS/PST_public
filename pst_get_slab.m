@@ -102,7 +102,7 @@ function [spec_struct, quantitative_slabs_only_VOI] = pst_get_slab(spec_struct, 
         % It's possible to switch it off in the Settings tab of the interface, setting do_PSF_blurring = False.
         
         if do_PSF_blurring
-            blurred_VOI_img = PSF_blurring(VOI_img, [spec_struct.nAcqXvoxels spec_struct.nAcqYvoxels]);
+            blurred_VOI_img = PSF_blurring(VOI_img, [spec_struct.nAcqXvoxels spec_struct.nAcqYvoxels], spec_struct.geometry.HammingFilterWidth);
         else
             blurred_VOI_img = VOI_img;
         end
@@ -117,12 +117,13 @@ function [spec_struct, quantitative_slabs_only_VOI] = pst_get_slab(spec_struct, 
 
 end
 
-function out_img = PSF_blurring(in_img, window)
-
+function out_img = PSF_blurring(in_img, window, hamming_width)
     % for Philips, this function undersamples the k-space of the image.
-    % TODO 1: take elliptical weighting into account
-    % TODO 2: add Hamming filter for Siemens (if it's ON in MRSI)
+    % for Siemens, it applies the Hamming filter as Siemens does.
+    % TODO: take elliptical weighting into account
     
+    width = hamming_width / 100;
+
     in_2d = mean(in_img, 3);
     F = fftshift(fft2(in_2d));
     
@@ -138,10 +139,52 @@ function out_img = PSF_blurring(in_img, window)
     
     % apply mask
     F_masked = F .* mask;
-    
+    % apply Hamming filter if width provided
+    if ~isequal(width, 0)
+        F_filtered = apply_siemens_hamming_filter(F_masked, width, center, half);
+    else
+        F_filtered = F_masked;
+    end
     % inverse fft
-    out_2d = ifft2(ifftshift(F_masked));
-
+    out_2d = ifft2(ifftshift(F_filtered));
     % replicate for all slices
     out_img = repmat(out_2d, [1, 1, size(in_img, 3)]);
+end
+
+
+function filtered_kspace = apply_siemens_hamming_filter(kspace, width, center, half)
+    % Siemens applies Hamming only on the outer part of the k-space (Width = 50 means from
+    % the edge to the half OF THE HALF of the k-space)
+    %
+    % kspace : fftshift-ed k-space (already masked to the MRSI window)
+    % center : [row, col] index of the k-space centre (DC)
+    % half   : [rows, cols] half-size of the MRSI window
+
+    [nRows, nCols] = size(kspace);
+
+    filter_Rows = hamming_simemens_one_axis(nRows, center(1), half(1), width);
+    filter_Cols = hamming_simemens_one_axis(nCols, center(2), half(2), width);
+
+    % combine into a 2D window (outer product) and apply
+    hammingFilter = filter_Rows * filter_Cols.';
+    filtered_kspace = kspace .* hammingFilter;
+end
+
+
+function w = hamming_simemens_one_axis(N, center, half, width)
+
+    flatEnd    = (1 - width) * half;      % filter = 1 in the inner part
+    fadeOutLen = width * half;            % filter is calculated in the outer part (define by width)
+
+    w = zeros(N, 1);
+    for i = 1:N
+        d = abs(i - center);             % distance from the k-space centre
+    
+        if d < flatEnd
+            w(i) = 1;
+        else
+            t = (d - flatEnd) / fadeOutLen;
+            w(i) = 0.54 + 0.46 * cos(pi * t);
+        end
+    end
 end
